@@ -49,6 +49,8 @@ const doJson = (v) => (typeof v === "string" ? JSON.parse(v) : v);
 /** Cria as tabelas que faltam (ex.: usuarios e links, que vieram depois). Roda uma vez por processo. */
 function garantirTabelas(sql) {
   g.__trio3dTabelas ??= (async () => {
+    // banco novo e vazio: cria tudo sozinho (não precisa rodar o schema.sql)
+    await sql.unsafe(`create table if not exists config (id int primary key check (id = 1), dados jsonb not null, atualizado_em timestamptz not null default now())`);
     for (const nome of Object.keys(COLECOES))
       await sql.unsafe(`create table if not exists "${nome}" (id text primary key, dados jsonb not null, atualizado_em timestamptz not null default now())`);
   })().catch((e) => {
