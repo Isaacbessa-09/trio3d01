@@ -42,11 +42,12 @@ Painel: `http://localhost:3200/admin`.
 
 ## Logins do painel
 
-- Cada pessoa entra com **o próprio e-mail e senha**. O dono (Isaac) já vem cadastrado.
+- Cada pessoa entra com **o próprio e-mail e senha**. O dono (Isaac) já vem cadastrado, **sem senha**: no primeiro acesso ele digita só o e-mail, toca em Entrar e cria a senha dele.
 - **Só o dono** vê a página **Usuários**: cadastra sócio (nome + e-mail), gera o link de primeiro acesso e manda pelo WhatsApp. O sócio abre o link e cria a senha (o link vale 7 dias e serve uma vez).
 - "Esqueci a senha" na tela de entrar avisa só o dono, que gera um link de senha nova em **Usuários**.
 - Qualquer um troca a própria senha em **Trocar minha senha** (menu da esquerda).
 - As senhas ficam guardadas só como hash (scrypt), nunca em texto.
+- O login é assinado com um segredo que o site gera sozinho e guarda no banco (tabela `segredos`). `SESSAO_SEGREDO` é opcional: se existir, é usado no lugar.
 - `ADMIN_USUARIO` / `ADMIN_SENHA` continuam funcionando como **entrada de emergência do dono**.
 
 ## Variáveis (`.env.local` no PC, "Environment Variables" na Vercel)
@@ -54,7 +55,7 @@ Painel: `http://localhost:3200/admin`.
 | Variável | Para quê |
 |---|---|
 | `ADMIN_USUARIO`, `ADMIN_SENHA` | entrada de emergência do dono |
-| `SESSAO_SEGREDO` | assina o login (32+ caracteres aleatórios) |
+| `SESSAO_SEGREDO` | opcional: o site gera um sozinho e guarda no banco |
 | `DATABASE_URL` | Neon, endereço **com `-pooler`** (a Vercel preenche sozinha ao conectar o Neon) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob (a Vercel preenche sozinha ao conectar o Blob) |
 | `MESHY_API_KEY` | opcional: gerar 3D com IA a partir de fotos |
@@ -62,7 +63,7 @@ Painel: `http://localhost:3200/admin`.
 ## Publicar (Vercel + Neon + Blob)
 
 1. Na Vercel, no projeto → **Storage**: crie um **Neon** e um **Blob (Public)** e conecte os dois ao projeto. No Blob, marque **"Add a read-write token env var to this connection"** (sem o `BLOB_READ_WRITE_TOKEN` o envio de fotos não funciona). Para criar as tabelas sem usar o PC, rode `banco/schema.sql` no SQL Editor do Neon. (Tabelas novas, como `usuarios` e `links`, são criadas sozinhas pelo site.)
-2. Em **Settings → Environment Variables**, adicione `ADMIN_USUARIO`, `ADMIN_SENHA` e `SESSAO_SEGREDO`.
+2. Opcional: em **Settings → Environment Variables**, adicione `ADMIN_USUARIO` e `ADMIN_SENHA` (entrada de emergência do dono).
 3. No PC: `npx.cmd vercel env pull .env.vercel` (baixa as chaves da Vercel para esse arquivo).
 4. Copie seus dados atuais para o Neon e o Blob: `npm.cmd run migrar`.
 5. Publique: `npx.cmd vercel --prod`.

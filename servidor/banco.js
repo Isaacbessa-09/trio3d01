@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { criarBancoInicial } from "./semente.js";
 
@@ -162,6 +162,31 @@ export function alterar(fn) {
   });
   estado.fila = tarefa.catch(() => undefined);
   return tarefa;
+}
+
+/**
+ * Segredo que assina o login, gerado uma vez e guardado (tabela "segredos" no Neon ou dados/segredo.txt no PC).
+ * Nunca sai do servidor: não faz parte do banco que o painel recebe.
+ */
+export async function segredoDoSite() {
+  const novo = randomBytes(32).toString("base64url");
+  if (usaPostgres()) {
+    const sql = conexao();
+    await sql.unsafe(`create table if not exists segredos (id text primary key, valor text not null)`);
+    await sql`insert into segredos (id, valor) values ('sessao', ${novo}) on conflict (id) do nothing`;
+    const [l] = await sql`select valor from segredos where id = 'sessao'`;
+    return l.valor;
+  }
+  const arquivo = path.join(PASTA_DADOS, "segredo.txt");
+  try {
+    const s = (await fs.readFile(arquivo, "utf8")).trim();
+    if (s.length >= 16) return s;
+  } catch {
+    /* ainda não existe */
+  }
+  await fs.mkdir(PASTA_DADOS, { recursive: true });
+  await fs.writeFile(arquivo, novo, "utf8");
+  return novo;
 }
 
 export const novoId = () => randomUUID().replace(/-/g, "").slice(0, 12);

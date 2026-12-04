@@ -2,7 +2,7 @@
 // (assim o arquivo não passa pelo limite de 4,5 MB das funções da Vercel).
 
 import { handleUpload } from "@vercel/blob/client";
-import { usuarioDaSessao } from "../servidor/auth.js";
+import { prepararSessao, usuarioDaSessao } from "../servidor/auth.js";
 import { ler } from "../servidor/banco.js";
 import { PASTA_BLOB } from "../servidor/arquivos.js";
 import { json } from "../servidor/http.js";
@@ -14,6 +14,7 @@ export async function POST(request) {
       body,
       request,
       onBeforeGenerateToken: async (caminho) => {
+        await prepararSessao();
         if (!usuarioDaSessao(request, await ler())) throw new Error("Entre no painel de novo.");
         if (!new RegExp(`^${PASTA_BLOB}/[\\w-]+\\.(jpg|png|webp|gif|glb)$`).test(caminho)) throw new Error("Arquivo inválido.");
         const modelo = caminho.endsWith(".glb");

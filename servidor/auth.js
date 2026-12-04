@@ -1,27 +1,42 @@
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { lerCookie } from "./http.js";
+import { segredoDoSite } from "./banco.js";
 
 // Login do painel: cada pessoa entra com e-mail e senha (coleção "usuarios").
 // - A senha nunca é guardada: só o "hash" scrypt (senhaHash).
-// - O cookie leva o id da pessoa, a "versão" da sessão e a validade, assinados com SESSAO_SEGREDO.
+// - O cookie leva o id da pessoa, a "versão" da sessão e a validade, assinados com um segredo:
+//   SESSAO_SEGREDO (se existir nas variáveis) ou um segredo que o próprio site gera e guarda no banco.
 //   Trocar a senha aumenta a versão e derruba as sessões antigas.
 // - Convites e "esqueci a senha" usam links de uso único: o banco guarda só o hash do código.
 
 const COOKIE = "trio3d_admin";
 const DURACAO_S = 60 * 60 * 24 * 7;
 
-/** Dono (usuário total). Criado sozinho na primeira vez que o painel abre. A senha pode ser trocada no painel. */
+/** Dono (usuário total). Criado sozinho na primeira vez que o painel abre, SEM senha:
+ *  no primeiro acesso ele digita o e-mail e cria a própria senha. */
 export const DONO_INICIAL = {
   id: "dono",
   nome: "Isaac",
   email: "isaaclimabessa@gmail.com",
   papel: "dono",
-  senhaHash: "scrypt$16384$pfNxDFwE_OD5dD0e_6lAeg$H_DcLhxsP3hagQJqPmNkHeuJ1vuuqZJzWXqJYBgDkHc",
+  senhaHash: null,
 };
 
-function segredo() {
+const g = globalThis;
+const segredoDaVariavel = () => {
   const s = process.env.SESSAO_SEGREDO;
-  if (!s || s.length < 16) throw new Error("Defina SESSAO_SEGREDO (mínimo 16 caracteres).");
+  return s && s.length >= 16 ? s : null;
+};
+
+/** Chame no começo de cada função da API: carrega o segredo do banco quando não há SESSAO_SEGREDO. */
+export async function prepararSessao() {
+  if (segredoDaVariavel() || g.__trio3dSegredo) return;
+  g.__trio3dSegredo = await segredoDoSite();
+}
+
+function segredo() {
+  const s = segredoDaVariavel() ?? g.__trio3dSegredo;
+  if (!s) throw new Error("Segredo do login não carregado.");
   return s;
 }
 

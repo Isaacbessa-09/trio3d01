@@ -13,6 +13,7 @@ import {
   cookieSair,
   cookieSessao,
   credenciaisDeEmergencia,
+  prepararSessao,
   gerarHash,
   hashToken,
   novoToken,
@@ -32,10 +33,14 @@ const VALIDADE_LINK_ACESSO = 7 * 24 * 3600 * 1000;
 
 /** Garante que o dono existe (primeira vez que o painel roda). Devolve o banco atualizado. */
 async function comDono(b) {
-  if (b.usuarios.some((u) => u.papel === "dono")) return b;
+  const dono = b.usuarios.find((u) => u.papel === "dono");
+  // senha de uma versão antiga (não foi o dono que criou): apaga uma vez, para ele criar a dele no primeiro acesso
+  const senhaAntiga = dono?.senhaHash && !dono.senhaPropria;
+  if (dono && !senhaAntiga) return b;
   await alterar((x) => {
-    if (x.usuarios.some((u) => u.papel === "dono")) return;
-    x.usuarios.push({ ...DONO_INICIAL, ativo: true, versao: 1, convite: null, pedidoSenha: null, criadoEm: new Date().toISOString() });
+    const d = x.usuarios.find((u) => u.papel === "dono");
+    if (!d) x.usuarios.push({ ...DONO_INICIAL, ativo: true, versao: 1, convite: null, pedidoSenha: null, criadoEm: new Date().toISOString() });
+    else if (d.senhaHash && !d.senhaPropria) Object.assign(d, { senhaHash: null, versao: (d.versao ?? 1) + 1 });
   });
   return ler();
 }
@@ -58,6 +63,7 @@ function usuarioPublico(u, eu) {
 export async function GET(request) {
   const acao = new URL(request.url).searchParams.get("acao");
   try {
+    await prepararSessao();
     const b = await comDono(await ler());
     const eu = usuarioDaSessao(request, b);
     if (!eu) return erro(SEM_SESSAO, 401);
@@ -79,6 +85,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    await prepararSessao();
     const tipo = request.headers.get("content-type") ?? "";
 
     if (tipo.includes("multipart/form-data")) {
@@ -117,6 +124,11 @@ const PUBLICAS = {
     const b = await comDono(await ler());
     const email = emailLimpo(d.email ?? d.usuario);
     let u = b.usuarios.find((x) => x.email === email && x.ativo);
+    // conta sem senha: o dono cria a dele aqui mesmo; sócio usa o link que o dono mandou
+    if (u && !u.senhaHash) {
+      if (u.papel === "dono") return json({ ok: false, primeiroAcesso: true, nome: u.nome });
+      return erro("Você ainda não criou sua senha. Abra o link de primeiro acesso que o dono te mandou.", 401);
+    }
     let ok = u ? conferirHash(d.senha, u.senhaHash) : (conferirHash(d.senha, ""), false);
     // login antigo (variáveis ADMIN_USUARIO / ADMIN_SENHA) entra como dono: serve de emergência
     if (!ok && credenciaisDeEmergencia(email, d.senha)) {
@@ -130,6 +142,21 @@ const PUBLICAS = {
     await alterar((x) => {
       const y = x.usuarios.find((z) => z.id === u.id);
       if (y) y.ultimoAcesso = new Date().toISOString();
+    });
+    return json({ ok: true }, 200, { "Set-Cookie": cookieSessao(request, u) });
+  },
+
+  /** Primeiro acesso do dono: o e-mail dele já está cadastrado, sem senha. Ele cria a senha e já entra. */
+  async primeiroAcesso(d, request) {
+    const problema = validarSenhaNova(d.senha);
+    if (problema) return erro(problema);
+    const email = emailLimpo(d.email);
+    const hash = gerarHash(d.senha);
+    const u = await alterar((b) => {
+      const x = b.usuarios.find((y) => y.email === email && y.ativo && y.papel === "dono");
+      if (!x || x.senhaHash) throw new Error("Essa conta já tem senha. Volte e entre normalmente.");
+      Object.assign(x, { senhaHash: hash, senhaPropria: true, convite: null, pedidoSenha: null, versao: (x.versao ?? 1) + 1, ultimoAcesso: new Date().toISOString() });
+      return { ...x };
     });
     return json({ ok: true }, 200, { "Set-Cookie": cookieSessao(request, u) });
   },
@@ -165,7 +192,7 @@ const PUBLICAS = {
     const u = await alterar((b) => {
       const x = acharPorToken(b, d.token);
       if (!x) throw new Error("Esse link não vale mais. Peça um novo para o dono.");
-      Object.assign(x, { senhaHash: hash, convite: null, pedidoSenha: null, versao: (x.versao ?? 1) + 1, ultimoAcesso: new Date().toISOString() });
+      Object.assign(x, { senhaHash: hash, senhaPropria: true, convite: null, pedidoSenha: null, versao: (x.versao ?? 1) + 1, ultimoAcesso: new Date().toISOString() });
       return { ...x };
     });
     return json({ ok: true }, 200, { "Set-Cookie": cookieSessao(request, u) });
@@ -549,7 +576,7 @@ const ACOES = {
     const hash = gerarHash(d.nova);
     const u = await alterar((b) => {
       const x = b.usuarios.find((y) => y.id === eu.id);
-      Object.assign(x, { senhaHash: hash, versao: (x.versao ?? 1) + 1 });
+      Object.assign(x, { senhaHash: hash, senhaPropria: true, versao: (x.versao ?? 1) + 1 });
       return { ...x };
     });
     // as outras sessões caem; esta continua com um cookie novo
