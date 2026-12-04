@@ -6,7 +6,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "regions": ["gru1"],
-  "rewrites": [{ "source": "/l/:codigo", "destination": "/link.html" }],
+  "rewrites": [{ "source": "/l/:codigo", "destination": "/link" }],
   "functions": {
     "api/*.js": { "maxDuration": 30 }
   },
