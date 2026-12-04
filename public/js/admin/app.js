@@ -257,8 +257,9 @@ async function consultarNovidades() {
 async function iniciar() {
   try {
     await carregarDados();
-  } catch {
-    if (!document.hidden) desenhar($("#app"), html`<div class="grid min-h-dvh place-items-center p-6 text-center"><div><p class="font-semibold">Não consegui carregar o painel.</p><p class="mt-1 text-sm text-texto-2">Confira a internet e atualize a página.</p><a class="botao botao-secundario mt-5" href="/admin">Tentar de novo</a></div></div>`);
+  } catch (e) {
+    if (e.status === 401) return;
+    desenhar($("#app"), html`<div class="grid min-h-dvh place-items-center p-6 text-center"><div><p class="font-semibold">Não consegui carregar o painel.</p><p class="mt-1 text-sm text-texto-2">${e.status === 500 ? `O servidor respondeu: "${e.message}" Confira na Vercel se o banco (Neon) está conectado a este projeto.` : "Confira a internet e atualize a página."}</p><a class="botao botao-secundario mt-5" href="/admin">Tentar de novo</a></div></div>`);
     return;
   }
   desenharCasca();

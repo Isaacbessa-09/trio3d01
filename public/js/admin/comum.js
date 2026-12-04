@@ -18,6 +18,8 @@ function semSessao() {
 export async function carregarDados() {
   try {
     const r = await api("/api/admin?acao=dados");
+    // erro do servidor (ex.: banco fora do ar) vem como {ok:false}: não abre o painel vazio
+    if (r.ok === false || !r.banco) throw Object.assign(new Error(r.erro || "Não consegui carregar os dados."), { status: 500 });
     Object.assign(estado, r);
     ouvintes.forEach((o) => o());
     return r;
