@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Criar senha · Painel Trio3D</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#05070d" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=2" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Sora:wght@300..700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/site.css" />
+  </head>
+  <body class="min-h-full">
+    <main class="relative grid min-h-dvh place-items-center overflow-hidden px-4">
+      <div class="grade-fundo absolute inset-0"></div>
+      <div class="feixe left-[-20%] top-[20%] w-[60%] -rotate-[38deg] opacity-70"></div>
+      <div class="relative w-full max-w-sm">
+        <div class="mb-8 flex flex-col items-center">
+          <img src="/marca/marca.webp" alt="" width="96" height="94" class="h-24 w-24" />
+          <h1 class="mt-3 font-display text-xl tracking-[0.06em]"><span class="texto-prata">TRIO</span><span class="texto-azul">3D</span></h1>
+          <p class="mt-1 text-sm text-texto-3">Painel administrativo</p>
+        </div>
+        <form id="form-acesso" class="cartao space-y-4 p-6 shadow-[0_30px_100px_-30px_rgba(31,139,255,.5)]" hidden>
+          <div>
+            <h2 class="font-semibold" id="titulo-acesso">Criar sua senha</h2>
+            <p class="mt-1 text-sm text-texto-2" id="texto-acesso"></p>
+          </div>
+          <input type="email" id="email" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" />
+          <div>
+            <label for="senha" class="rotulo">Senha nova</label>
+            <input id="senha" type="password" class="campo" autocomplete="new-password" minlength="8" required />
+            <p class="mt-1 text-xs text-texto-3">Pelo menos 8 caracteres, com letras e números.</p>
+          </div>
+          <div>
+            <label for="senha2" class="rotulo">Repita a senha</label>
+            <input id="senha2" type="password" class="campo" autocomplete="new-password" required />
+          </div>
+          <p id="erro" role="alert" class="rounded-xl border border-erro/40 bg-erro/10 px-3 py-2 text-sm text-erro" hidden></p>
+          <button type="submit" class="botao botao-primario h-12 w-full">Salvar e entrar</button>
+        </form>
+        <div id="invalido" class="cartao p-6 text-center" hidden>
+          <p class="font-semibold">Esse link não vale mais</p>
+          <p class="mt-1 text-sm text-texto-2">Ele já foi usado ou passou de 7 dias. Peça um novo para o dono.</p>
+          <a href="/admin/entrar" class="botao botao-secundario mt-5">Ir para entrar</a>
+        </div>
+      </div>
+    </main>
+    <script type="module">
+      import { api } from "/js/ui/dom.js";
+      const token = new URLSearchParams(location.search).get("t") ?? "";
+      // tira o código da barra de endereço (não fica no histórico nem em print)
+      history.replaceState(null, "", "/admin/acesso");
+      const form = document.getElementById("form-acesso");
+      const erro = document.getElementById("erro");
+      try {
+        const r = await api("/api/admin", { acao: "verAcesso", token });
+        if (!r.ok) throw new Error(r.erro);
+        const primeiro = r.tipo === "convite";
+        document.getElementById("titulo-acesso").textContent = primeiro ? `Bem-vindo, ${r.nome.split(" ")[0]}!` : "Criar uma senha nova";
+        document.getElementById("texto-acesso").textContent = primeiro ? `Crie a senha que você vai usar para entrar no painel com ${r.email}.` : `Senha nova para ${r.email}.`;
+        document.getElementById("email").value = r.email;
+        form.hidden = false;
+        document.getElementById("senha").focus();
+      } catch {
+        document.getElementById("invalido").hidden = false;
+      }
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        erro.hidden = true;
+        const s1 = document.getElementById("senha").value, s2 = document.getElementById("senha2").value;
+        if (s1 !== s2) {
+          erro.textContent = "As duas senhas não são iguais.";
+          erro.hidden = false;
+          return;
+        }
+        const botao = form.querySelector("[type=submit]");
+        botao.disabled = true;
+        try {
+          const r = await api("/api/admin", { acao: "definirSenha", token, senha: s1 });
+          if (!r.ok) throw new Error(r.erro);
+          location.replace("/admin");
+        } catch (err) {
+          erro.textContent = err.message || "Não consegui salvar.";
+          erro.hidden = false;
+          botao.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

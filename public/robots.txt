@@ -1,0 +1,7 @@
+# Trio3D · regras para buscadores
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://trio3d.vercel.app/sitemap.xml

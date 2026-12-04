@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Entrar no painel · Trio3D</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#05070d" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=2" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Sora:wght@300..700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/site.css" />
+  </head>
+  <body class="min-h-full">
+    <main class="relative grid min-h-dvh place-items-center overflow-hidden px-4">
+      <div class="grade-fundo absolute inset-0"></div>
+      <div class="feixe left-[-20%] top-[20%] w-[60%] -rotate-[38deg] opacity-70"></div>
+      <div class="feixe bottom-[15%] right-[-20%] w-[60%] -rotate-[38deg] opacity-60"></div>
+      <div class="relative w-full max-w-sm">
+        <div class="mb-8 flex flex-col items-center">
+          <img src="/marca/marca.webp" alt="" width="96" height="94" class="h-24 w-24" />
+          <h1 class="mt-3 font-display text-xl tracking-[0.06em]"><span class="texto-prata">TRIO</span><span class="texto-azul">3D</span></h1>
+          <p class="mt-1 text-sm text-texto-3">Painel administrativo</p>
+        </div>
+        <form id="form-login" class="cartao space-y-4 p-6 shadow-[0_30px_100px_-30px_rgba(31,139,255,.5)]">
+          <div>
+            <label for="email" class="rotulo">E-mail</label>
+            <input id="email" name="email" type="email" class="campo" autocomplete="username" required autofocus />
+          </div>
+          <div>
+            <label for="senha" class="rotulo">Senha</label>
+            <div class="relative">
+              <input id="senha" name="senha" type="password" class="campo pr-12" autocomplete="current-password" required />
+              <button type="button" id="ver-senha" class="botao-icone absolute right-0.5 top-0.5 h-[42px]" aria-label="Mostrar senha">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+              </button>
+            </div>
+          </div>
+          <p id="erro-login" role="alert" class="rounded-xl border border-erro/40 bg-erro/10 px-3 py-2 text-sm text-erro" hidden></p>
+          <button type="submit" class="botao botao-primario h-12 w-full">Entrar</button>
+          <button type="button" id="esqueci" class="w-full cursor-pointer text-center text-sm text-azul-claro hover:underline">Esqueci a senha</button>
+        </form>
+
+        <form id="form-esqueci" class="cartao space-y-4 p-6" hidden>
+          <div>
+            <h2 class="font-semibold">Esqueci a senha</h2>
+            <p class="mt-1 text-sm text-texto-2">Digite seu e-mail. O pedido vai para o dono, que te manda um link para criar uma senha nova.</p>
+          </div>
+          <div>
+            <label for="email-esqueci" class="rotulo">E-mail</label>
+            <input id="email-esqueci" type="email" class="campo" autocomplete="username" required />
+          </div>
+          <p id="ok-esqueci" role="status" class="rounded-xl border border-sucesso/40 bg-sucesso/10 px-3 py-2 text-sm text-sucesso" hidden>Pedido enviado. Fale com o dono para receber o link.</p>
+          <button type="submit" class="botao botao-primario h-12 w-full">Pedir nova senha</button>
+          <button type="button" id="voltar-login" class="w-full cursor-pointer text-center text-sm text-texto-2 hover:text-texto">← Voltar para entrar</button>
+        </form>
+        <p class="mt-6 text-center text-xs text-texto-3"><a href="/" class="hover:text-texto-2">← Voltar para o catálogo</a></p>
+      </div>
+    </main>
+    <script type="module">
+      import { api } from "/js/ui/dom.js";
+      const form = document.getElementById("form-login");
+      const formEsqueci = document.getElementById("form-esqueci");
+      const erro = document.getElementById("erro-login");
+      const senha = document.getElementById("senha");
+      document.getElementById("ver-senha").addEventListener("click", (e) => {
+        const ver = senha.type === "password";
+        senha.type = ver ? "text" : "password";
+        e.currentTarget.setAttribute("aria-label", ver ? "Esconder senha" : "Mostrar senha");
+      });
+      // já está logado? vai direto para o painel
+      api("/api/admin?acao=novidades").then(() => location.replace("/admin")).catch(() => {});
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const botao = form.querySelector("[type=submit]");
+        botao.disabled = true;
+        botao.textContent = "Entrando…";
+        erro.hidden = true;
+        try {
+          const r = await api("/api/admin", { acao: "entrar", email: form.email.value, senha: form.senha.value });
+          if (!r.ok) throw new Error(r.erro);
+          location.replace("/admin");
+        } catch (err) {
+          erro.textContent = err.message || "Não consegui entrar.";
+          erro.hidden = false;
+          botao.disabled = false;
+          botao.textContent = "Entrar";
+        }
+      });
+      const trocar = (esqueci) => {
+        form.hidden = esqueci;
+        formEsqueci.hidden = !esqueci;
+        if (esqueci) {
+          formEsqueci.querySelector("input").value = form.email.value;
+          formEsqueci.querySelector("input").focus();
+        } else form.email.focus();
+      };
+      document.getElementById("esqueci").addEventListener("click", () => trocar(true));
+      document.getElementById("voltar-login").addEventListener("click", () => trocar(false));
+      formEsqueci.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const botao = formEsqueci.querySelector("[type=submit]");
+        botao.disabled = true;
+        try {
+          await api("/api/admin", { acao: "esqueciSenha", email: document.getElementById("email-esqueci").value });
+          document.getElementById("ok-esqueci").hidden = false;
+        } finally {
+          botao.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
